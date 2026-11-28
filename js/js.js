@@ -167,27 +167,27 @@ if (videoGrid && /^V-/i.test(room)) {
 	let videosRef = null
 
 	const form = document.createElement('div')
-	form.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:700px;margin:20px auto;padding:0 10px;'
+	form.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:100%;margin-top:25px;padding:10px;border-radius:15px;background:blue;border-top:1px solid white;'
 
 	const linkInput = document.createElement('input')
 	linkInput.type = 'text'
 	linkInput.placeholder = 'Paste a YouTube link'
-	linkInput.style.cssText = 'flex:2 1 260px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;border:1px solid white;'
+	linkInput.style.cssText = 'flex:2 1 220px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;outline:none;border:1px solid white;'
 
 	const titleInput = document.createElement('input')
 	titleInput.type = 'text'
 	titleInput.placeholder = 'Video title (optional)'
-	titleInput.style.cssText = 'flex:1 1 180px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;border:1px solid white;'
+	titleInput.style.cssText = 'flex:1 1 160px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;outline:none;border:1px solid white;'
 
 	const postButton = document.createElement('button')
 	postButton.type = 'button'
 	postButton.textContent = 'Post Video'
-	postButton.style.cssText = 'padding:10px 20px;border:none;border-radius:20px;background:blue;color:white;cursor:pointer;font-size:16px;'
+	postButton.style.cssText = 'padding:10px 15px;background:blue;border:1px solid white;border-radius:20px;cursor:pointer;color:white;font-size:16px;'
 
 	form.appendChild(linkInput)
 	form.appendChild(titleInput)
 	form.appendChild(postButton)
-	videoGrid.parentNode.insertBefore(form, videoGrid)
+	videoGrid.parentNode.insertBefore(form, videoGrid.nextSibling)
 
 	function addVideoCard(video) {
 		const id = String(video.videoId || '')
@@ -301,5 +301,7 @@ if (videoGrid && /^V-/i.test(room)) {
 			console.error(err)
 		}
 	}
+
 	startVideos()
+
 }
