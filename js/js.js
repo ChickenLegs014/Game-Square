@@ -9,42 +9,55 @@ const FIREBASE_CONFIG = {
 	appId: '1:209803664374:web:9ac37c06619c7127e705d7'
 }
 
+const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/'
+const room = decodeURIComponent(location.pathname.split('/').pop()).replace(/\.html?$/i, '') || 'chat'
+const configured = !FIREBASE_CONFIG.apiKey.startsWith('PASTE')
+
+let userName = ''
+try { userName = localStorage.getItem('chatName') || '' } catch (e) {}
+
+function getName() {
+	if (!userName) {
+		const entered = (prompt('Pick a username for chat:') || '').trim()
+		if (entered) {
+			userName = entered
+			try { localStorage.setItem('chatName', entered) } catch (e) {}
+		} else {
+			return 'Guest'
+		}
+	}
+	return userName
+}
+
+function findYouTubeId(text) {
+	const m = text.match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:\S*?&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i)
+	return m ? m[1] : null
+}
+
+let firebaseReady = null
+function connectFirebase() {
+	if (!firebaseReady) {
+		firebaseReady = Promise.all([
+			import(SDK + 'firebase-app.js'),
+			import(SDK + 'firebase-firestore.js')
+		]).then(([appSdk, fb]) => {
+			const app = appSdk.initializeApp(FIREBASE_CONFIG)
+			return { fb: fb, db: fb.getFirestore(app) }
+		})
+	}
+	return firebaseReady
+}
+
 const message = document.querySelector('.message-input')
 const msgBody = document.querySelector('.message-body')
 const sendButton = document.querySelector('.send-button')
 
 if (message && msgBody && sendButton) {
-	const room = decodeURIComponent(location.pathname.split('/').pop()).replace(/\.html?$/i, '') || 'chat'
-
-	const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/'
 
 	const SHOWN = 100
-
-	let db = null
-	let messagesRef = null
-	let fb = null
 	const shownIds = new Set()
-
-	let userName = ''
-	try { userName = localStorage.getItem('chatName') || '' } catch (e) {}
-
-	function getName() {
-		if (!userName) {
-			const entered = (prompt('Pick a username for chat:') || '').trim()
-			if (entered) {
-				userName = entered
-				try { localStorage.setItem('chatName', entered) } catch (e) {}
-			} else {
-				return 'Guest'
-			}
-		}
-		return userName
-	}
-
-	function findYouTubeId(text) {
-		const m = text.match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:\S*?&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i)
-		return m ? m[1] : null
-	}
+	let fb = null
+	let messagesRef = null
 
 	function addMessageToPage(name, text) {
 		const el = document.createElement('div')
@@ -57,21 +70,6 @@ if (message && msgBody && sendButton) {
 		const body = document.createElement('span')
 		body.textContent = text
 		el.appendChild(body)
-
-		const videoId = findYouTubeId(text)
-		if (videoId) {
-			const frame = document.createElement('iframe')
-			frame.src = 'https://www.youtube.com/embed/' + videoId
-			frame.title = 'YouTube video'
-			frame.width = '320'
-			frame.height = '180'
-			frame.loading = 'lazy'
-			frame.referrerPolicy = 'strict-origin-when-cross-origin'
-			frame.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen'
-			frame.allowFullscreen = true
-			frame.style.cssText = 'display:block;max-width:100%;border:0;border-radius:12px;margin-top:8px;'
-			el.appendChild(frame)
-		}
 
 		msgBody.appendChild(el)
 		msgBody.scrollTop = msgBody.scrollHeight
@@ -90,7 +88,11 @@ if (message && msgBody && sendButton) {
 			alert('You can\'t send empty message')
 			return
 		}
-		if (!db) {
+		if (/youtube\.com|youtu\.be/i.test(text)) {
+			alert('Videos can only be posted in the Videos tab.')
+			return
+		}
+		if (!messagesRef) {
 			alert('Chat is still connecting. Try again in a moment.')
 			return
 		}
@@ -121,23 +123,16 @@ if (message && msgBody && sendButton) {
 		}
 	})
 
-	async function start() {
-		if (FIREBASE_CONFIG.apiKey.startsWith('PASTE')) {
+	async function startChat() {
+		if (!configured) {
 			showNotice('Chat is not set up yet: add your Firebase config at the top of js/js.js.')
 			return
 		}
 
 		try {
-			const [appSdk, fsSdk] = await Promise.all([
-				import(SDK + 'firebase-app.js'),
-				import(SDK + 'firebase-firestore.js')
-			])
-			fb = fsSdk
-
-			const app = appSdk.initializeApp(FIREBASE_CONFIG)
-			db = fb.getFirestore(app)
-
-			messagesRef = fb.collection(db, 'rooms', room, 'messages')
+			const conn = await connectFirebase()
+			fb = conn.fb
+			messagesRef = fb.collection(conn.db, 'rooms', room, 'messages')
 
 			const q = fb.query(messagesRef, fb.orderBy('createdAt', 'asc'), fb.limitToLast(SHOWN))
 
@@ -158,5 +153,153 @@ if (message && msgBody && sendButton) {
 		}
 	}
 
-	start()
+	startChat()
+
+}
+
+const videoGrid = document.querySelector('.card-grid')
+
+if (videoGrid && /^V-/i.test(room)) {
+
+	const SHOWN_VIDEOS = 50
+	const shownVideoIds = new Set()
+	let vfb = null
+	let videosRef = null
+
+	const form = document.createElement('div')
+	form.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:700px;margin:20px auto;padding:0 10px;'
+
+	const linkInput = document.createElement('input')
+	linkInput.type = 'text'
+	linkInput.placeholder = 'Paste a YouTube link'
+	linkInput.style.cssText = 'flex:2 1 260px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;border:1px solid white;'
+
+	const titleInput = document.createElement('input')
+	titleInput.type = 'text'
+	titleInput.placeholder = 'Video title (optional)'
+	titleInput.style.cssText = 'flex:1 1 180px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;border:1px solid white;'
+
+	const postButton = document.createElement('button')
+	postButton.type = 'button'
+	postButton.textContent = 'Post Video'
+	postButton.style.cssText = 'padding:10px 20px;border:none;border-radius:20px;background:blue;color:white;cursor:pointer;font-size:16px;'
+
+	form.appendChild(linkInput)
+	form.appendChild(titleInput)
+	form.appendChild(postButton)
+	videoGrid.parentNode.insertBefore(form, videoGrid)
+
+	function addVideoCard(video) {
+		const id = String(video.videoId || '')
+		if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return
+
+		const title = String(video.title || 'YouTube video')
+		const watchUrl = 'https://www.youtube.com/watch?v=' + id
+
+		const container = document.createElement('div')
+		container.className = 'card-container'
+
+		const card = document.createElement('div')
+		card.className = 'card'
+
+		const imageWrap = document.createElement('div')
+		imageWrap.className = 'card-image-wrapper'
+
+		const thumbLink = document.createElement('a')
+		thumbLink.href = watchUrl
+		thumbLink.target = '_blank'
+		thumbLink.rel = 'noopener noreferrer'
+		thumbLink.style.cssText = 'display:block;height:100%;'
+
+		const img = document.createElement('img')
+		img.src = 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg'
+		img.alt = title
+		thumbLink.appendChild(img)
+		imageWrap.appendChild(thumbLink)
+
+		const content = document.createElement('div')
+		content.className = 'card-content'
+
+		const heading = document.createElement('h3')
+		const titleLink = document.createElement('a')
+		titleLink.href = watchUrl
+		titleLink.target = '_blank'
+		titleLink.rel = 'noopener noreferrer'
+		titleLink.textContent = title
+		heading.appendChild(titleLink)
+
+		const by = document.createElement('p')
+		by.textContent = 'Posted by ' + String(video.name || 'Guest')
+
+		content.appendChild(heading)
+		content.appendChild(by)
+		card.appendChild(imageWrap)
+		card.appendChild(content)
+		container.appendChild(card)
+		videoGrid.appendChild(container)
+	}
+
+	async function postVideo() {
+		const id = findYouTubeId(linkInput.value.trim())
+
+		if (!id) {
+			alert('Please paste a valid YouTube link.')
+			return
+		}
+		if (!videosRef) {
+			alert('Videos are still connecting. Try again in a moment.')
+			return
+		}
+
+		const name = getName()
+		const title = titleInput.value.trim() || 'YouTube video'
+
+		try {
+			await vfb.addDoc(videosRef, {
+				videoId: id,
+				title: title,
+				name: name,
+				createdAt: vfb.serverTimestamp()
+			})
+			linkInput.value = ''
+			titleInput.value = ''
+		} catch (err) {
+			console.error(err)
+			alert('Your video could not be posted. Check your connection and try again.')
+		}
+	}
+
+	postButton.addEventListener('click', postVideo)
+
+	linkInput.addEventListener('keydown', (e) => {
+		if (e.key === 'Enter') {
+			e.preventDefault()
+			postVideo()
+		}
+	})
+
+	async function startVideos() {
+		if (!configured) return
+
+		try {
+			const conn = await connectFirebase()
+			vfb = conn.fb
+			videosRef = vfb.collection(conn.db, 'rooms', room, 'videos')
+
+			const q = vfb.query(videosRef, vfb.orderBy('createdAt', 'asc'), vfb.limitToLast(SHOWN_VIDEOS))
+
+			vfb.onSnapshot(q, (snapshot) => {
+				snapshot.docChanges().forEach((change) => {
+					if (change.type !== 'added' || shownVideoIds.has(change.doc.id)) return
+					shownVideoIds.add(change.doc.id)
+					addVideoCard(change.doc.data())
+				})
+			}, (err) => {
+				console.error(err)
+			})
+		} catch (err) {
+			console.error(err)
+		}
+	}
+	startVideos()
 }
