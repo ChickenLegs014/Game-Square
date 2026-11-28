@@ -174,10 +174,10 @@ if (videoGrid && /^V-/i.test(room)) {
 	linkInput.placeholder = 'Paste a YouTube link'
 	linkInput.style.cssText = 'flex:2 1 220px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;outline:none;border:1px solid white;'
 
-	const titleInput = document.createElement('input')
-	titleInput.type = 'text'
-	titleInput.placeholder = 'Video title (optional)'
-	titleInput.style.cssText = 'flex:1 1 160px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;outline:none;border:1px solid white;'
+	const descInput = document.createElement('input')
+	descInput.type = 'text'
+	descInput.placeholder = 'Description (optional)'
+	descInput.style.cssText = 'flex:1 1 160px;min-width:0;padding:10px 15px;font-size:16px;border-radius:8px;outline:none;border:1px solid white;'
 
 	const postButton = document.createElement('button')
 	postButton.type = 'button'
@@ -185,9 +185,31 @@ if (videoGrid && /^V-/i.test(room)) {
 	postButton.style.cssText = 'padding:10px 15px;background:blue;border:1px solid white;border-radius:20px;cursor:pointer;color:white;font-size:16px;'
 
 	form.appendChild(linkInput)
-	form.appendChild(titleInput)
+	form.appendChild(descInput)
 	form.appendChild(postButton)
 	videoGrid.parentNode.insertBefore(form, videoGrid.nextSibling)
+
+	async function fetchYouTubeTitle(id) {
+		const watchUrl = 'https://www.youtube.com/watch?v=' + id
+		const sources = [
+			'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(watchUrl),
+			'https://noembed.com/embed?url=' + encodeURIComponent(watchUrl)
+		]
+
+		for (const source of sources) {
+			try {
+				const controller = new AbortController()
+				const timer = setTimeout(() => controller.abort(), 5000)
+				const res = await fetch(source, { signal: controller.signal })
+				clearTimeout(timer)
+				if (!res.ok) continue
+				const data = await res.json()
+				const found = String(data.title || '').trim()
+				if (found) return found
+			} catch (err) {}
+		}
+		return ''
+	}
 
 	function addVideoCard(video) {
 		const id = String(video.videoId || '')
@@ -228,10 +250,18 @@ if (videoGrid && /^V-/i.test(room)) {
 		titleLink.textContent = title
 		heading.appendChild(titleLink)
 
-		const by = document.createElement('p')
-		by.textContent = 'Posted by ' + String(video.name || 'Guest')
-
 		content.appendChild(heading)
+
+		const description = String(video.description || '').trim()
+		if (description) {
+			const desc = document.createElement('p')
+			desc.textContent = description
+			content.appendChild(desc)
+		}
+
+		const by = document.createElement('p')
+		by.style.fontSize = '0.85em'
+		by.textContent = 'Posted by ' + String(video.name || 'Guest')
 		content.appendChild(by)
 		card.appendChild(imageWrap)
 		card.appendChild(content)
@@ -252,21 +282,31 @@ if (videoGrid && /^V-/i.test(room)) {
 		}
 
 		const name = getName()
-		const title = titleInput.value.trim() || 'YouTube video'
+		postButton.disabled = true
+		postButton.textContent = 'Posting...'
 
 		try {
-			await vfb.addDoc(videosRef, {
+			const title = (await fetchYouTubeTitle(id)) || 'YouTube video'
+
+			const data = {
 				videoId: id,
 				title: title,
 				name: name,
 				createdAt: vfb.serverTimestamp()
-			})
+			}
+			const description = descInput.value.trim()
+			if (description) data.description = description
+
+			await vfb.addDoc(videosRef, data)
 			linkInput.value = ''
-			titleInput.value = ''
+			descInput.value = ''
 		} catch (err) {
 			console.error(err)
 			alert('Your video could not be posted. Check your connection and try again.')
 		}
+
+		postButton.disabled = false
+		postButton.textContent = 'Post Video'
 	}
 
 	postButton.addEventListener('click', postVideo)
