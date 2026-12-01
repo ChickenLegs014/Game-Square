@@ -329,13 +329,58 @@ main, .body-section {
     color: white; 
 }
 
-.chat-button h3 a {
-	text-decoration: none;
+.video-button{
+	list-style-type: none;
+	margin: 0;
+	padding: 0;
+	text-align: center;
 }
 
-.video-button h3 a {
+.chat-button{
+	list-style-type: none;
+	margin: 0;
+	padding: 0;
+	text-align: center;
+}
+
+.chat-button li a {
+	display: block;
+	color: white;
+	text-align: center;
 	text-decoration: none;
-	text-justify: center;
+	transition: 0.3s;
+	padding: 14px 20px;       
+}
+
+.video-button li{
+	display: inline-block;
+}
+
+.video-button li a {
+	display: block;
+	color: white;
+	text-align: center;
+	text-decoration: none;
+	transition: 0.3s;
+	padding: 11px 15px;       
+}
+
+.chat-button li{
+	display: inline-block;
+}
+
+.chat-button a:hover{
+	display: block;
+	background-color: black;
+    color: white;
+	transition: background-color 0.3s ease
+}
+
+.video-button a:hover{
+	display: block;
+	background-color: black;
+    color: white; 
+	transition: background-color 0.3s ease
 }
 
 .logo-button{
@@ -356,7 +401,63 @@ main, .body-section {
 	min-height: 0;
 }
 
-.message-container {
+.Xmessage-container {
+	background-color: darkgreen;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	color: white;
+	text-align: left;
+}
+
+.Nmessage-container {
+	background-color: darkred;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	color: white;
+	text-align: left;
+}
+
+.PSmessage-container {
+	background-color: darkgreen;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	color: white;
+	text-align: left;
+}
+
+.PCmessage-container {
+	background-color: darkgreen;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	color: white;
+	text-align: left;
+}
+
+.Smessage-container {
+	background-color: darkgreen;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	color: white;
+	text-align: left;
+}
+
+.BGmessage-container {
+	background-color: darkgreen;
 	display: flex;
 	flex-direction: column;
 	flex: 1;
