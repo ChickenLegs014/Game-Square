@@ -424,7 +424,7 @@ main, .body-section {
 }
 
 .PSmessage-container {
-	background-color: darkgreen;
+	background-color: navy;
 	display: flex;
 	flex-direction: column;
 	flex: 1;
@@ -435,7 +435,7 @@ main, .body-section {
 }
 
 .PCmessage-container {
-	background-color: darkgreen;
+	background-color: dimgray;
 	display: flex;
 	flex-direction: column;
 	flex: 1;
@@ -446,7 +446,7 @@ main, .body-section {
 }
 
 .Smessage-container {
-	background-color: darkgreen;
+	background-color: #2A475E;
 	display: flex;
 	flex-direction: column;
 	flex: 1;
@@ -457,7 +457,7 @@ main, .body-section {
 }
 
 .BGmessage-container {
-	background-color: darkgreen;
+	background-color: gray;
 	display: flex;
 	flex-direction: column;
 	flex: 1;
